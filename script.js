@@ -36,7 +36,97 @@ ${ticks}${arc}${midnight}
 <circle cx="${cx}" cy="${cy}" r="6" fill="var(--red)"/>
 </svg>`;
   const el = document.getElementById('heroClock');
-  if (el) el.innerHTML = svg;
+  // Radar contacts: [angle in degrees, distance from centre 0-1]. Each lights up
+  // as the sweep passes it, so its delay is its angle as a share of one turn.
+  const blips = [[62, .62], [148, .48], [205, .74], [287, .56]].map(([a, d]) => {
+    const t = (a - 90) * Math.PI / 180;
+    return `<i style="left:${50 + 50 * d * Math.cos(t)}%; top:${50 + 50 * d * Math.sin(t)}%; --turn:${a / 360}"></i>`;
+  }).join('');
+  if (el) el.innerHTML = `<div class="radar"><div class="radar-sweep"></div>${blips}</div>` + svg;
+})();
+
+// ── Hero embers ────────────────────────────────────────
+(function () {
+  const canvas = document.getElementById('embers');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  let w = 0, h = 0, embers = [], frame = 0, last = 0, onScreen = true;
+
+  // Each ember is a small pre-drawn image: bright core, soft halo.
+  const sprite = (rgb) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const fill = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fill.addColorStop(0, `rgba(${rgb},1)`);
+    fill.addColorStop(0.16, `rgba(${rgb},.9)`);
+    fill.addColorStop(0.3, `rgba(${rgb},.22)`);
+    fill.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = fill;
+    g.fillRect(0, 0, 64, 64);
+    return c;
+  };
+  const RED = sprite('255,58,63'), AMBER = sprite('245,178,58');
+
+  const spawn = (anywhere) => ({
+    x: Math.random() * w,
+    y: anywhere ? Math.random() * h : h + 10,
+    r: 0.7 + Math.random() * 1.7,
+    rise: 14 + Math.random() * 34,       // pixels per second
+    sway: 6 + Math.random() * 16,
+    phase: Math.random() * 6.28,
+    glow: 0.3 + Math.random() * 0.5,
+    image: Math.random() < 0.25 ? AMBER : RED,
+  });
+
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.round(Math.min(55, Math.max(18, w / 24)));
+    embers = Array.from({ length: count }, () => spawn(true));
+  }
+
+  function draw(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    ctx.clearRect(0, 0, w, h);
+    embers.forEach((e, i) => {
+      e.y -= e.rise * dt;
+      e.phase += dt;
+      if (e.y < -10) { embers[i] = spawn(false); return; }
+      const x = e.x + Math.sin(e.phase) * e.sway;
+      const flicker = 0.75 + 0.25 * Math.sin(e.phase * 5);
+      const alpha = e.glow * flicker * Math.min(1, e.y / (h * 0.6)); // burn out near the top
+      const size = e.r * 10;
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.drawImage(e.image, x - size / 2, e.y - size / 2, size, size);
+    });
+    frame = requestAnimationFrame(draw);
+  }
+
+  // Only burn CPU while the hero can be seen and motion is welcome.
+  function update() {
+    cancelAnimationFrame(frame);
+    if (onScreen && !document.hidden && !reducedMotion.matches) {
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
+    } else if (reducedMotion.matches) ctx.clearRect(0, 0, w, h);
+  }
+
+  resize(); update();
+  // Phone address bars change the height while scrolling: only rebuild on width.
+  window.addEventListener('resize', () => { if (canvas.clientWidth !== w) resize(); });
+  document.addEventListener('visibilitychange', update);
+  reducedMotion.addEventListener('change', update);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+      document.getElementById('top').classList.toggle('offscreen', !onScreen);
+      update();
+    }).observe(canvas);
+  }
 })();
 
 // ── News crawl content ─────────────────────────────────
