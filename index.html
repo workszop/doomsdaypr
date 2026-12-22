@@ -255,7 +255,8 @@
     <span class="mono-label reveal" style="justify-content:center;">The end is a marketing opportunity</span>
     <h2 class="display reveal">Because nothing moves inventory like the collapse of civilization.</h2>
     <div class="cta-row reveal">
-      <a class="btn" href="mailto:hello@doomsday.pr">Book a doom audit</a>
+      <!-- Opens the quiz; without JavaScript it is still a working email link -->
+      <a class="btn" id="auditOpen" href="mailto:hello@doomsday.pr">Book a doom audit</a>
       <a class="btn ghost" href="#campaigns">Review the portfolio</a>
     </div>
   </div>
@@ -288,6 +289,26 @@
     </div>
   </div>
 </footer>
+
+<!-- ════════════ DOOM AUDIT (questions live in script.js) ════════════ -->
+<dialog class="audit" id="audit" aria-labelledby="auditTitle">
+  <div class="audit-top">
+    <span class="audit-step" id="auditStep"></span>
+    <button class="audit-close" id="auditClose" type="button" aria-label="Close the doom audit">&times;</button>
+  </div>
+  <div class="audit-bar" aria-hidden="true"><i id="auditBar"></i></div>
+  <div class="audit-body" id="auditBody">
+    <h2 class="display" id="auditTitle" tabindex="-1"></h2>
+    <div class="audit-answers" id="auditAnswers"></div>
+    <div id="auditResult" hidden>
+      <p class="audit-verdict" id="auditVerdict"></p>
+      <p class="audit-rx">Prescription: <a id="auditRx" href="#services"></a></p>
+      <a class="btn" id="auditSend" href="mailto:hello@doomsday.pr">Send my results to the bunker</a>
+      <p class="audit-alt">Or write to hello@doomsday.pr</p>
+    </div>
+    <button class="audit-back" id="auditBack" type="button"></button>
+  </div>
+</dialog>
 
 <script src="script.js"></script>
 

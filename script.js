@@ -462,3 +462,102 @@ ${ticks}${arc}${midnight}
     cards.forEach((card) => io.observe(card));
   }
 })();
+
+// ── Doom audit quiz ────────────────────────────────────
+// Answers score 1, 2 or 3 points, in the order they are written.
+(function () {
+  const QUESTIONS = [
+    ['What is currently wrong with your brand?', [
+      'Nothing. Customers seem happy.',
+      'Something, but Legal asked us not to name it.',
+      'The spiders have asked for a meeting.',
+    ]],
+    ['How do customers feel after seeing your ads?', [
+      'Informed.',
+      'Mildly watched.',
+      "They've stopped making long-term plans.",
+    ]],
+    ["The world ends on Friday. What's your first move?", [
+      'Check on our loved ones.',
+      'Move the newsletter to Thursday.',
+      'Ask if we can be the official sponsor.',
+    ]],
+  ];
+  // First result whose `upTo` covers the total (3 to 9 points).
+  const RESULTS = [
+    { upTo: 5, name: 'Dangerously calm', rx: 'Panic Naming', link: '#no-emergency',
+      verdict: 'Your brand is stable, trusted and well liked. We caught it just in time.' },
+    { upTo: 6, name: 'Promisingly uneasy', rx: 'Fear Funnels', link: '#no-emergency',
+      verdict: "There is dread here, but it's unbranded. Competitors could be using it for free." },
+    { upTo: 9, name: 'Apocalypse-ready', rx: 'End-of-the-world launch campaign', link: '#services',
+      verdict: 'We have nothing to teach you. Please stop calling our spiders.' },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const dialog = $('audit'), title = $('auditTitle'), body = $('auditBody');
+  if (!dialog.showModal) return; // very old browser: the button stays an email link
+
+  let step = 0, picks = []; // picks[i] = index of the chosen answer
+
+  function render() {
+    const done = step === QUESTIONS.length;
+    $('auditStep').textContent = done ? 'Diagnosis' : `Question ${step + 1} of ${QUESTIONS.length}`;
+    $('auditBar').style.transform = `scaleX(${step / QUESTIONS.length})`;
+    $('auditAnswers').hidden = done;
+    $('auditResult').hidden = !done;
+    $('auditBack').hidden = step === 0;
+    $('auditBack').textContent = done ? 'Demand a second opinion' : 'Back';
+    if (done) renderResult(); else renderQuestion();
+
+    body.classList.remove('enter');
+    void body.offsetWidth; // restart the entrance animation
+    body.classList.add('enter');
+    title.focus({ preventScroll: true }); // screen readers announce the new step
+    dialog.scrollTop = 0;
+  }
+
+  function renderQuestion() {
+    const [question, answers] = QUESTIONS[step];
+    title.textContent = question;
+    $('auditAnswers').replaceChildren(...answers.map((text, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.setAttribute('aria-pressed', String(picks[step] === i));
+      b.addEventListener('click', () => { picks[step] = i; step++; render(); });
+      return b;
+    }));
+  }
+
+  function renderResult() {
+    const points = picks.reduce((sum, i) => sum + i + 1, 0);
+    const result = RESULTS.find((r) => points <= r.upTo);
+    title.textContent = result.name;
+    $('auditVerdict').textContent = result.verdict;
+    $('auditRx').textContent = result.rx;
+    $('auditRx').href = result.link;
+    const lines = [`Diagnosis: ${result.name}`, `Prescription: ${result.rx}`, '',
+      ...QUESTIONS.flatMap(([q, a], i) => [q, `- ${a[picks[i]]}`, ''])];
+    $('auditSend').href = 'mailto:hello@doomsday.pr?subject=' +
+      encodeURIComponent('Doom audit: ' + result.name) + '&body=' + encodeURIComponent(lines.join('\r\n'));
+  }
+
+  const restart = () => { step = 0; picks = []; };
+  $('auditOpen').setAttribute('aria-haspopup', 'dialog');
+  $('auditOpen').addEventListener('click', (e) => {
+    e.preventDefault();
+    if (step === QUESTIONS.length) restart(); // unfinished audits resume where they stopped
+    dialog.showModal();
+    render();
+  });
+  $('auditBack').addEventListener('click', () => {
+    if (step === QUESTIONS.length) restart(); else step--;
+    render();
+  });
+  $('auditClose').addEventListener('click', () => dialog.close());
+  $('auditRx').addEventListener('click', () => dialog.close());
+  // A press that starts and ends on the backdrop closes it.
+  let pressedOutside = false;
+  dialog.addEventListener('pointerdown', (e) => { pressedOutside = e.target === dialog; });
+  dialog.addEventListener('click', (e) => { if (e.target === dialog && pressedOutside) dialog.close(); });
+})();
