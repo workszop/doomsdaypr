@@ -74,6 +74,7 @@
 <!-- ════════════ NEWS CRAWL ════════════ -->
 <div class="crawl" aria-hidden="true">
   <div class="track" id="crawlTrack"></div>
+  <div class="crawl-live" id="crawlLive"><b>Live</b><span id="crawlLiveText"></span></div>
 </div>
 
 <!-- ════════════ ABOUT ════════════ -->
@@ -185,7 +186,7 @@
 <section class="motto gridbg">
   <div class="wrap">
     <div class="mark reveal">"</div>
-    <p class="q reveal">Why inform the public when you can emotionally destabilize them into clicking <em class="hot">"Buy Now"?</em></p>
+    <p class="q reveal" id="motto">Why inform the public when you can emotionally destabilize them into clicking <em class="hot">"Buy Now"?</em></p>
     <p class="reveal" style="font-family:var(--mono); font-size:13px; letter-spacing:.22em; text-transform:uppercase; color:var(--ink-mut); margin-top:36px;">- Official company motto, unfortunately</p>
   </div>
 </section>
@@ -228,6 +229,11 @@
         <div class="no">02</div>
         <h3>Fear Funnels</h3>
         <p>From "Should I worry?" to "We all die soon."</p>
+        <div class="panic js-only">
+          <p class="panic-headline" id="panicHeadline"></p>
+          <input id="panicSlider" type="range" min="0" max="4" step="1" value="0" aria-label="Panic level">
+          <div class="panic-ends" aria-hidden="true"><span>Should I worry?</span><span>We all die soon</span></div>
+        </div>
       </article>
       <article class="camp reveal">
         <div class="no">03</div>
@@ -243,6 +249,12 @@
         <div class="no">05</div>
         <h3>AI Panic Optimization</h3>
         <p>A/B tests - which killer bot is most likely to make your audience buy.</p>
+      </article>
+      <article class="camp forbidden reveal js-only">
+        <div class="no">06</div>
+        <h3>The Button</h3>
+        <p id="pressMessage" role="status">Legal insisted on the label. Marketing insisted on the button.</p>
+        <button class="big-red" id="bigRed" type="button">Do not press</button>
       </article>
     </div>
   </div>

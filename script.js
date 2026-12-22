@@ -561,3 +561,165 @@ ${ticks}${arc}${midnight}
   dialog.addEventListener('pointerdown', (e) => { pressedOutside = e.target === dialog; });
   dialog.addEventListener('click', (e) => { if (e.target === dialog && pressedOutside) dialog.close(); });
 })();
+
+// ── Panic slider ───────────────────────────────────────
+(function () {
+  const LEVELS = [
+    'Local pond is slightly warm.',
+    'Local pond is warmer than experts would like.',
+    'Pond temperature rises. Ducks decline to comment.',
+    'Pond nears boiling. Ducks seen leaving with luggage.',
+    'The pond is coming. The ducks knew.',
+  ];
+  const slider = document.getElementById('panicSlider');
+  const headline = document.getElementById('panicHeadline');
+  const show = () => {
+    headline.textContent = LEVELS[slider.value];
+    headline.style.setProperty('--panic', slider.value);
+    slider.setAttribute('aria-valuetext', LEVELS[slider.value]);
+  };
+  slider.addEventListener('input', show);
+  show();
+})();
+
+// ── Things the crawl reports about this visitor. Kept in this page only:
+//    nothing is stored or sent anywhere. ──
+const visitor = { arrived: Date.now(), presses: 0, cameBack: false };
+
+// ── Do not press ───────────────────────────────────────
+(function () {
+  const BANNER = 'This is not a drill. It is a campaign.';
+  const MESSAGES = [
+    "Thank you. Your panic has been added to our mailing list. (We don't have your address. Yet.)",
+    'You pressed it again. Marketing is thrilled.',
+    "Engagement is up 300%. That's you. You are the 300%.",
+    "The button isn't connected to anything. Emotionally, neither are we.",
+    'We have named a campaign after you. You will not enjoy it.',
+  ];
+  const button = document.getElementById('bigRed');
+  const message = document.getElementById('pressMessage');
+  let busy = false;
+
+  button.addEventListener('click', () => {
+    if (busy) return;
+    const reply = MESSAGES[visitor.presses++ % MESSAGES.length];
+    if (reducedMotion.matches) { message.textContent = reply; return; }
+    busy = true;
+    button.classList.add('down');
+    message.textContent = 'Oh no.';
+    const siren = document.createElement('div');
+    siren.className = 'siren';
+    siren.setAttribute('aria-hidden', 'true');
+    const banner = document.createElement('span');
+    banner.textContent = BANNER;
+    siren.append(banner);
+    document.body.append(siren);
+    setTimeout(() => {
+      siren.remove();
+      button.classList.remove('down');
+      message.textContent = reply;
+      busy = false;
+    }, 3400);
+  });
+})();
+
+// ── Campaign numbers count up, overshoot, then settle ──
+(function () {
+  if (!('IntersectionObserver' in window)) return;
+
+  function count(el) {
+    const text = el.textContent;
+    const [, before, digits, after] = text.match(/^(\D*)([\d.]+)(.*)$/);
+    const target = parseFloat(digits), places = (digits.split('.')[1] || '').length;
+    // Never overshoot into an extra digit (94 stops at 99), so lines don't rewrap.
+    const cap = 10 ** digits.split('.')[0].length - 10 ** -places;
+    el.style.minWidth = el.offsetWidth + 'px';
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / 1400));
+      if (k === 1) {
+        el.textContent = text;
+        el.style.minWidth = '';
+        el.classList.add('settled');
+        return;
+      }
+      const back = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2; // rises past 1, then returns
+      // "Proof: 0" briefly finds one piece of proof, then loses it.
+      const v = target === 0 ? (k > 0.35 && k < 0.8 ? 1 : 0) : Math.min(cap, Math.max(0, target * back));
+      el.textContent = before + v.toFixed(places) + after;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    if (!reducedMotion.matches) e.target.querySelectorAll('b').forEach(count);
+  }), { threshold: 1 });
+  document.querySelectorAll('.camp .metric').forEach((el) => io.observe(el));
+})();
+
+// ── Motto trembles for a few seconds each time it comes into view ──
+(function () {
+  const motto = document.getElementById('motto');
+  if (!('IntersectionObserver' in window)) return;
+  // Wrap each plain word; "Buy Now" sits in its own <em> and stays perfectly still.
+  const plain = motto.firstChild;
+  const parts = document.createDocumentFragment();
+  plain.textContent.trim().split(/\s+/).forEach((word, i) => {
+    const s = document.createElement('span');
+    s.className = 'tremble';
+    s.style.setProperty('--i', i % 5);
+    s.textContent = word;
+    parts.append(s, ' ');
+  });
+  plain.replaceWith(parts);
+  new IntersectionObserver(([e]) => motto.classList.toggle('shaking', e.isIntersecting), { threshold: 0.6 }).observe(motto);
+})();
+
+// ── Live crawl alerts about the visitor ────────────────
+(function () {
+  const crawl = document.querySelector('.crawl');
+  const live = document.getElementById('crawlLive'), text = document.getElementById('crawlLiveText');
+  if (!('IntersectionObserver' in window)) return;
+  const FIRST = 8000, EVERY = 20000, SHOWN = 5500; // milliseconds
+  let timer = 0, turn = 0, scrolled = false;
+
+  function stories() {
+    const seconds = Math.round((Date.now() - visitor.arrived) / 1000);
+    const time = seconds < 120 ? `${seconds} seconds` : `${Math.floor(seconds / 60)} minutes`;
+    const list = [];
+    if (visitor.presses) list.push(`Local user pressed button marked "do not press"${visitor.presses > 1 ? ` ${visitor.presses} times` : ''}`);
+    if (visitor.cameBack) list.push('Local user left. Local user came back. They always do');
+    list.push(scrolled ? 'Local user still scrolling' : 'Local user refuses to scroll. Experts baffled');
+    list.push(`Local user has stared at this page for ${time}`);
+    if (new Date().getHours() < 5) list.push('Local user awake at this hour. Sources concerned');
+    list.push('Local user yet to start a crisis. Bunker standing by');
+    return list;
+  }
+
+  function show() {
+    const list = stories();
+    text.textContent = list[turn++ % list.length];
+    live.classList.add('on');
+    timer = setTimeout(() => { live.classList.remove('on'); timer = setTimeout(show, EVERY); }, SHOWN);
+  }
+
+  // The clock only runs while the crawl can actually be seen.
+  let inView = false;
+  function update() {
+    clearTimeout(timer);
+    live.classList.remove('on');
+    if (inView && !document.hidden) timer = setTimeout(show, scrolled || visitor.cameBack ? 2500 : FIRST);
+  }
+  new IntersectionObserver(([e]) => {
+    inView = e.isIntersecting;
+    if (!inView) { scrolled = true; turn = 0; }
+    update();
+  }).observe(crawl);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { visitor.cameBack = true; turn = 0; }
+    update();
+  });
+})();
